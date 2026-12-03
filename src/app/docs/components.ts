@@ -510,7 +510,13 @@ export const components = {
         value: { type: "string", example: "2.1" },
         unit: { type: "string", nullable: true, example: "ng/mL" },
         note: { type: "string", nullable: true },
-        attachmentUrl: { type: "string", format: "uri", nullable: true },
+        attachmentUrl: {
+          type: "string",
+          format: "uri",
+          nullable: true,
+          description:
+            "Signed S3 URL, valid for 7 days. Request the record again for a fresh link.",
+        },
         attachmentName: { type: "string", nullable: true },
         mimeType: { type: "string", nullable: true },
         createdAt: date,
@@ -544,7 +550,8 @@ export const components = {
         file: {
           type: "string",
           format: "uri",
-          description: "Public URL of the uploaded file",
+          description:
+            "Signed S3 URL, valid for 7 days. Request the record again for a fresh link.",
         },
       },
     },
@@ -560,7 +567,12 @@ export const components = {
           description: "Display label of the milestone",
         },
         date,
-        file: { type: "string", format: "uri" },
+        file: {
+          type: "string",
+          format: "uri",
+          description:
+            "Signed S3 URL, valid for 7 days. Request the record again for a fresh link.",
+        },
         fileSize: { type: "integer", description: "Size in bytes" },
       },
     },

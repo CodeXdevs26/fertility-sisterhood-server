@@ -1,7 +1,12 @@
 import ApiError from "../../classes/ApiError.js";
 import { TFile } from "../../interface/file.interface.js";
 import { getDayBounds } from "../../utils/getDayBounds.js";
-import { safeDeleteFromS3, uploadToS3 } from "../../utils/awss3.js";
+import {
+  safeDeleteFromS3,
+  uploadToS3,
+  withSignedUrl,
+  withSignedUrls,
+} from "../../utils/awss3.js";
 import {
   calculatePagination,
   TPaginationOptions,
@@ -17,7 +22,7 @@ const create = async (
   if (!file) throw new ApiError(400, "File is required");
   const fileUrl = await uploadToS3(file);
   try {
-    return await prisma.document.create({
+    const document = await prisma.document.create({
       data: {
         authId,
         file: fileUrl,
@@ -26,6 +31,7 @@ const create = async (
       },
       select: { id: true, date: true, note: true, file: true },
     });
+    return await withSignedUrl(document, "file");
   } catch (error) {
     await safeDeleteFromS3(fileUrl); // don't orphan the upload
     throw error;
@@ -52,7 +58,10 @@ const getMy = async (
     }),
     prisma.document.count({ where }),
   ]);
-  return { meta: { page, limit: take, total }, documents };
+  return {
+    meta: { page, limit: take, total },
+    documents: await withSignedUrls(documents, "file"),
+  };
 };
 
 const update = async (
@@ -80,7 +89,7 @@ const update = async (
     throw error;
   }
   if (newFileUrl) await safeDeleteFromS3(document.file);
-  return updated;
+  return withSignedUrl(updated, "file");
 };
 
 const remove = async (authId: string, id: string) => {

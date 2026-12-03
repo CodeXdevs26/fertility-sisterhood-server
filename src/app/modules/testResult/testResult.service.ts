@@ -1,6 +1,11 @@
 import ApiError from "../../classes/ApiError.js";
 import { TFile } from "../../interface/file.interface.js";
-import { safeDeleteFromS3, uploadToS3 } from "../../utils/awss3.js";
+import {
+  safeDeleteFromS3,
+  uploadToS3,
+  withSignedUrl,
+  withSignedUrls,
+} from "../../utils/awss3.js";
 import {
   calculatePagination,
   TPaginationOptions,
@@ -57,7 +62,10 @@ const getMy = async (
     }),
     prisma.testResult.count({ where }),
   ]);
-  return { meta: { page, limit: take, total }, testResults };
+  return {
+    meta: { page, limit: take, total },
+    testResults: await withSignedUrls(testResults, "attachmentUrl"),
+  };
 };
 
 const getSingle = async (authId: string, id: string) => {
@@ -66,7 +74,7 @@ const getSingle = async (authId: string, id: string) => {
     select: testResultSelect,
   });
   if (!testResult) throw new ApiError(404, "Test result not found");
-  return testResult;
+  return withSignedUrl(testResult, "attachmentUrl");
 };
 
 const update = async (
@@ -75,11 +83,12 @@ const update = async (
   payload: TUpdateTestResult
 ) => {
   await findOwnOrThrow(authId, id);
-  return prisma.testResult.update({
+  const updated = await prisma.testResult.update({
     where: { id },
     data: payload,
     select: testResultSelect,
   });
+  return withSignedUrl(updated, "attachmentUrl");
 };
 
 /** Adds or replaces the result's attachment (PDF / image). */
@@ -108,7 +117,7 @@ const setAttachment = async (authId: string, id: string, file?: TFile) => {
     throw error;
   }
   await safeDeleteFromS3(testResult.attachmentUrl);
-  return updated;
+  return withSignedUrl(updated, "attachmentUrl");
 };
 
 const removeAttachment = async (authId: string, id: string) => {

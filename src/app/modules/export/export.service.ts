@@ -1,4 +1,5 @@
 import ApiError from "../../classes/ApiError.js";
+import { withSignedUrls } from "../../utils/awss3.js";
 import prisma from "../../utils/prisma.js";
 import { TExportQuery, TExportSection } from "./export.validation.js";
 
@@ -177,22 +178,25 @@ const sectionFetchers: Record<
       },
     }),
 
-  testResults: (authId, range) =>
-    prisma.testResult.findMany({
-      where: { authId, ...inRange("date", range) },
-      orderBy: { date: "asc" },
-      select: {
-        date: true,
-        category: true,
-        name: true,
-        value: true,
-        unit: true,
-        note: true,
-        attachmentUrl: true,
-        attachmentName: true,
-        mimeType: true,
-      },
-    }),
+  testResults: async (authId, range) =>
+    withSignedUrls(
+      await prisma.testResult.findMany({
+        where: { authId, ...inRange("date", range) },
+        orderBy: { date: "asc" },
+        select: {
+          date: true,
+          category: true,
+          name: true,
+          value: true,
+          unit: true,
+          note: true,
+          attachmentUrl: true,
+          attachmentName: true,
+          mimeType: true,
+        },
+      }),
+      "attachmentUrl"
+    ),
 
   notes: (authId, range) =>
     prisma.note.findMany({
@@ -201,25 +205,31 @@ const sectionFetchers: Record<
       select: { date: true, title: true, description: true, tags: true },
     }),
 
-  documents: (authId, range) =>
-    prisma.document.findMany({
-      where: { authId, ...inRange("date", range) },
-      orderBy: { date: "asc" },
-      select: { date: true, note: true, file: true },
-    }),
+  documents: async (authId, range) =>
+    withSignedUrls(
+      await prisma.document.findMany({
+        where: { authId, ...inRange("date", range) },
+        orderBy: { date: "asc" },
+        select: { date: true, note: true, file: true },
+      }),
+      "file"
+    ),
 
-  photos: (authId, range) =>
-    prisma.photo.findMany({
-      where: { authId, ...inRange("date", range) },
-      orderBy: { date: "asc" },
-      select: {
-        date: true,
-        caption: true,
-        milestone: true,
-        file: true,
-        fileSize: true,
-      },
-    }),
+  photos: async (authId, range) =>
+    withSignedUrls(
+      await prisma.photo.findMany({
+        where: { authId, ...inRange("date", range) },
+        orderBy: { date: "asc" },
+        select: {
+          date: true,
+          caption: true,
+          milestone: true,
+          file: true,
+          fileSize: true,
+        },
+      }),
+      "file"
+    ),
 };
 
 const exportData = async (authId: string, query: TExportQuery) => {

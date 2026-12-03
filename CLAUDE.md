@@ -57,6 +57,7 @@ Each feature lives in `src/app/modules/<name>/` and has five files:
   - `validate(schema, { formData: true })` parses `req.body.payload` as a JSON string and replaces `req.body`. Validation is skipped when `payload` is missing.
   - `validate(schema, { query: true })` validates `req.query` and puts the parsed values back on `req.query`. Keys outside the schema, such as `page` and `limit`, are kept. The controller reads it as `req.query as T<X>Query`.
 - File uploads use `upload` (any type, max 20MB) or `uploadImage` (images only: jpeg/png/webp, max 5MB), together with `uploadToS3` / `deleteFromS3`, all in `utils/awss3.ts`. For cleanup after a successful DB write, use `safeDeleteFromS3`, which never throws.
+  - The bucket is private. The DB stores the plain `S3_BASE_URL + key` URL, which `deleteFromS3` relies on. Responses must return a signed URL instead: wrap records with `withSignedUrl(item, field)` or `withSignedUrls(items, field)`. Links are valid for 7 days (the SigV4 maximum) and are cached in memory, so the same file keeps the same link for about 6 days. With IAM-role credentials, a link dies when those credentials expire.
 
 ### Errors and responses
 - Throw `new ApiError(status, message)` (`classes/ApiError.ts`). `middlewares/globalErrorHandler.ts` maps ApiError, ZodError, Prisma errors (P2002, P2025, P2003, validation), JWT errors, and Multer errors to `{ success: false, message, error, stack? }`.

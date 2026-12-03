@@ -1,7 +1,12 @@
 import { PhotoMilestone } from "@prisma/client";
 import ApiError from "../../classes/ApiError.js";
 import { TFile } from "../../interface/file.interface.js";
-import { safeDeleteFromS3, uploadToS3 } from "../../utils/awss3.js";
+import {
+  safeDeleteFromS3,
+  uploadToS3,
+  withSignedUrl,
+  withSignedUrls,
+} from "../../utils/awss3.js";
 import {
   calculatePagination,
   TPaginationOptions,
@@ -49,7 +54,7 @@ const create = async (authId: string, payload: TCreatePhoto, file?: TFile) => {
       },
       select: photoSelect,
     });
-    return withLabel(photo);
+    return withLabel(await withSignedUrl(photo, "file"));
   } catch (error) {
     await safeDeleteFromS3(fileUrl); // don't orphan the upload
     throw error;
@@ -73,7 +78,10 @@ const getMy = async (
     }),
     prisma.photo.count({ where }),
   ]);
-  return { meta: { page, limit: take, total }, photos: photos.map(withLabel) };
+  return {
+    meta: { page, limit: take, total },
+    photos: (await withSignedUrls(photos, "file")).map(withLabel),
+  };
 };
 
 const getSingle = async (authId: string, id: string) => {
@@ -82,7 +90,7 @@ const getSingle = async (authId: string, id: string) => {
     select: photoSelect,
   });
   if (!photo) throw new ApiError(404, "Photo not found");
-  return withLabel(photo);
+  return withLabel(await withSignedUrl(photo, "file"));
 };
 
 /** Caption / milestone / date, and optionally a new image (`file`). */
@@ -117,7 +125,7 @@ const update = async (
     throw error;
   }
   if (newFileUrl) await safeDeleteFromS3(photo.file);
-  return withLabel(updated);
+  return withLabel(await withSignedUrl(updated, "file"));
 };
 
 const remove = async (authId: string, id: string) => {
